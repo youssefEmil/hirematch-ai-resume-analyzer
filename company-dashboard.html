@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Company Dashboard — HireMatch</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .job-select-wrap { margin-bottom: 24px; padding: 20px; background: var(--surface-2); border-radius: var(--radius-lg); border: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .job-select-inner { display: flex; align-items: center; gap: 12px; flex: 1; }
+    .job-select-wrap label { font-size: 0.85rem; font-weight: 700; color: var(--text-2); }
+    .job-select-wrap select { flex: 1; max-width: 300px; padding: 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    
+    .chart-container { height: 320px; margin-bottom: 32px; background: var(--surface-glass); padding: 24px; border-radius: var(--radius-lg); border: 1px solid var(--border); box-shadow: var(--shadow-sm); }
+    
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; z-index: 2000;
+      padding: 20px;
+    }
+    .modal-content {
+      background: var(--bg); width: 100%; max-width: 900px; max-height: 90vh;
+      border-radius: 28px; border: 1px solid var(--border);
+      overflow-y: auto; padding: 48px; position: relative;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-close {
+      position: absolute; top: 24px; right: 24px; width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg-2); border-radius: 50%;
+      cursor: pointer; color: var(--text); transition: 0.2s; font-size: 1.4rem;
+    }
+    .modal-close:hover { background: var(--danger); color: #fff; transform: rotate(90deg); }
+
+    /* Compare Mode Styles */
+    .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 24px; }
+    .compare-card { background: var(--bg-2); border-radius: 16px; padding: 20px; border: 1px solid var(--border); position: relative; }
+    .compare-card.winner { border-color: var(--primary); box-shadow: 0 0 20px rgba(var(--rgb-p), 0.2); }
+    .winner-badge { position: absolute; top: -10px; right: -10px; background: var(--primary); color: white; padding: 4px 12px; border-radius: 999px; font-size: 0.7rem; font-weight: 800; box-shadow: var(--glow); }
+    
+    .ai-rec-box { background: rgba(var(--rgb-p), 0.1); border-left: 4px solid var(--primary); padding: 16px; border-radius: 0 12px 12px 0; margin-top: 16px; font-size: 0.9rem; font-style: italic; color: var(--text-2); }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <header class="header">
+    <a href="index.html" class="logo">Hire<span>Match</span></a>
+    <nav class="nav" aria-label="Company">
+      <span class="nav-link active" data-i18n="dashboard">Dashboard</span>
+    </nav>
+    <div class="header-actions">
+      <div class="user-actions-group">
+        <button type="button" class="theme-toggle" aria-label="Toggle color theme"></button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" data-lang="ar" onclick="setLanguage('ar')">عربي</button>
+        </div>
+        <span class="user-badge" id="companyBadge"></span>
+        <a href="profile.html" class="btn-outline" id="profileLinkDash" data-i18n="profile">Profile</a>
+        <button type="button" class="btn-outline" id="logoutBtn" data-i18n="logout">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dashboard-wrap">
+    <aside class="dashboard-sidebar">
+      <div class="ds-brand">Hire<span>Match</span> <span style="font-weight:500;font-size:0.75rem;color:var(--text-3)" data-i18n="company">Company</span></div>
+      <div class="ds-section">
+        <button type="button" class="ds-btn active" onclick="showSection('postJob',this)">
+          <span class="ds-ico">➕</span> <span data-i18n="postJob">Post job</span>
+        </button>
+        <button type="button" class="ds-btn" onclick="showSection('myJobs',this)">
+          <span class="ds-ico">📋</span> <span data-i18n="navJobs">My jobs</span>
+        </button>
+        <button type="button" class="ds-btn" onclick="showSection('applicants',this)">
+          <span class="ds-ico">👥</span> <span data-i18n="applicants">Applicants</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="dashboard-content">
+      <section id="postJobSection">
+        <h2 class="dash-section-title">Post a new job</h2>
+        <p class="dash-section-sub">Reach candidates and receive AI-scored applications with CV analysis.</p>
+        <div class="dash-panel">
+          <form class="job-form" id="jobForm" enctype="multipart/form-data">
+            <div class="form-row">
+              <div class="form-group"><label for="jobTitle">Job title *</label><input type="text" id="jobTitle" placeholder="e.g. Senior Frontend Developer" required></div>
+              <div class="form-group"><label for="jobCategory">Category *</label><select id="jobCategory" required><option value="">Select category</option><option value="tech">Tech</option><option value="design">Design</option><option value="marketing">Marketing</option><option value="finance">Finance</option><option value="other">Other</option></select></div>
+            </div>
+            <div class="form-group"><label for="jobDesc">Description *</label><textarea id="jobDesc" rows="6" placeholder="Role, requirements, responsibilities…" required></textarea></div>
+            <div class="form-row">
+              <div class="form-group"><label for="jobSkills">Required skills</label><input type="text" id="jobSkills" placeholder="e.g. React, Node.js, Python"></div>
+              <div class="form-group"><label for="jobExp">Experience</label><select id="jobExp"><option value="0-1">0–1 years (Junior)</option><option value="2-4">2–4 years (Mid)</option><option value="5+">5+ years (Senior)</option></select></div>
+            </div>
+            <div class="form-group">
+              <label for="jobImage">Company logo / job image</label>
+              <div class="file-drop" id="imgDrop" onclick="document.getElementById('jobImage').click()"><div class="file-drop-inner"><span class="fd-icon">🖼️</span><span class="fd-text" id="imgDropText">Click to upload image</span></div><input type="file" id="jobImage" accept="image/*" style="display:none" onchange="previewImage(this)"></div>
+              <img id="imgPreview" alt="" style="display:none; max-height:150px; margin-top:10px; border-radius:8px;">
+            </div>
+            <div id="jobFormError" class="form-error"></div>
+            <div id="jobFormSuccess" class="form-success"></div>
+            <button type="submit" class="btn-primary">Publish job</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="myJobsSection" style="display:none">
+        <h2 class="dash-section-title">Your listings</h2>
+        <div id="myJobsList"><div class="loading-spinner"></div></div>
+      </section>
+
+      <section id="applicantsSection" style="display:none">
+        <h2 class="dash-section-title">Applicants & Analysis</h2>
+        <div class="job-select-wrap">
+          <div class="job-select-inner">
+            <label for="appJobSelect">Filter by Job:</label>
+            <select id="appJobSelect" onchange="onAppJobChange()"><option value="all">All Applications</option></select>
+          </div>
+          <button id="compareBtn" class="btn-primary" style="display:none; background:var(--accent);" onclick="openCompareModal()">🤖 AI Compare Best</button>
+        </div>
+        <div class="chart-container" id="jobChartWrap" style="display:none"><canvas id="jobStatsChart"></canvas></div>
+        <div id="applicantsList"><div class="loading-spinner"></div></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Compare Modal -->
+  <div id="compareModal" class="modal-overlay">
+    <div class="modal-content">
+      <span class="modal-close" onclick="document.getElementById('compareModal').style.display='none'">&times;</span>
+      <h2 style="font-family:var(--font-display); margin-bottom:8px;">AI Candidate Comparison</h2>
+      <p style="color:var(--text-3); margin-bottom:24px;">Comparing top candidates for <strong id="compareJobName"></strong></p>
+      <div id="compareBody"><div class="compare-grid" id="compareGrid"></div></div>
+    </div>
+  </div>
+
+  <!-- Chat Modal -->
+  <div id="chatModal" class="modal-overlay" style="z-index: 3000;">
+    <div class="modal-content" style="max-width: 500px; padding: 0; display: flex; flex-direction: column; height: 600px; max-height: 85vh;">
+      <div style="padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg-2); border-radius: 24px 24px 0 0;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-family: var(--font-display);">C</div>
+          <div><h4 style="margin: 0; font-family: var(--font-display); font-size: 1.1rem; color: var(--text);" id="chatJobTitle">Applicant</h4><p style="margin: 0; font-size: 0.8rem; color: var(--success);">Online</p></div>
+        </div>
+        <span class="modal-close" onclick="closeChatModal()" style="position: relative; top: 0; right: 0; cursor: pointer; font-size: 24px;">&times;</span>
+      </div>
+      <div id="chatBody" style="flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: var(--bg);"></div>
+      <div style="padding: 16px 24px; border-top: 1px solid var(--border); background: var(--bg-2); border-radius: 0 0 24px 24px;">
+        <form id="chatForm" style="display: flex; gap: 12px;" onsubmit="sendChatMessage(event)">
+          <input type="text" id="chatInput" placeholder="Type a message..." required style="flex: 1; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none;">
+          <button type="submit" class="btn-primary" style="border-radius: 50%; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg></button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const user = JSON.parse(localStorage.getItem('hm_user') || 'null');
+    const token = localStorage.getItem('hm_token');
+    if (!user || user.type !== 'company') window.location.href = 'sign.html';
+
+    let currentChatAppId = null, chatInterval = null, myChart = null, currentApps = [];
+
+    window.openChatModal = function(name, id) {
+      currentChatAppId = id; document.getElementById('chatJobTitle').textContent = name;
+      document.getElementById('chatModal').style.display = 'flex'; loadChatMessages();
+      if (chatInterval) clearInterval(chatInterval); chatInterval = setInterval(loadChatMessages, 5000);
+    };
+    window.closeChatModal = function() { document.getElementById('chatModal').style.display = 'none'; if (chatInterval) clearInterval(chatInterval); currentChatAppId = null; };
+
+    function showSection(name, btn) {
+      ['postJob', 'myJobs', 'applicants'].forEach(s => document.getElementById(s+'Section').style.display = s===name?'block':'none');
+      document.querySelectorAll('.ds-btn').forEach(b => b.classList.remove('active')); if (btn) btn.classList.add('active');
+      if (name === 'myJobs') loadMyJobs(); if (name === 'applicants') loadApplicants();
+    }
+
+    async function loadApplicants() {
+      const list = document.getElementById('applicantsList');
+      list.innerHTML = '<div class="loading-spinner"></div>';
+      try {
+        const res = await fetch('/api/applications/company', { headers: { Authorization: 'Bearer ' + token } });
+        currentApps = await res.json();
+        updateJobSelect(currentApps);
+        renderApplicants(currentApps);
+      } catch (e) { list.innerHTML = '<p class="form-error">Could not load applicants.</p>'; }
+    }
+
+    function renderApplicants(apps) {
+      const list = document.getElementById('applicantsList');
+      if (!apps || !apps.length) { list.innerHTML = '<p class="empty-msg">No applications yet.</p>'; return; }
+      list.innerHTML = apps.map(a => {
+        const name = (a.applicantName || 'Applicant').replace(/'/g, "\\'");
+        return `
+          <div class="applicant-card" id="app-${a._id}">
+            <div class="ac-header">
+              <div><strong>${a.applicantName}</strong> <span class="ac-email">${a.applicantEmail}</span></div>
+              <div class="ac-score score-${getScoreClass(a.score)}">${a.score}/10</div>
+            </div>
+            <p class="ac-job">Role: <strong>${a.jobTitle}</strong></p>
+            <div class="ac-feedback"><strong>AI Analysis</strong><p>${a.feedback}</p></div>
+            <div class="ac-actions">
+              <span class="status-badge status-${a.status}">${a.status}</span>
+              <div class="ac-btns">
+                ${a.status === 'accepted' ? `<button class="btn-primary btn-sm" onclick="openChatModal('${name}','${a._id}')">💬 Chat</button>` : ''}
+                <button class="btn-status btn-accept" onclick="setStatus('${a._id}','accepted')">Accept</button>
+                <button class="btn-status btn-reject" onclick="setStatus('${a._id}','rejected')">Reject</button>
+                <a href="${a.cvUrl}" target="_blank" class="btn-outline btn-sm">CV</a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openCompareModal = function() {
+      const jobId = document.getElementById('appJobSelect').value;
+      const filtered = currentApps.filter(a => a.jobId === jobId).sort((a,b) => b.score - a.score).slice(0, 3);
+      if (filtered.length < 2) { alert('Need at least 2 candidates to compare!'); return; }
+      
+      document.getElementById('compareJobName').textContent = filtered[0].jobTitle;
+      document.getElementById('compareGrid').innerHTML = filtered.map((a, i) => `
+        <div class="compare-card ${i===0?'winner':''}">
+          ${i===0?'<div class="winner-badge">Top Match</div>':''}
+          <div style="font-weight:800; font-size:1.1rem; margin-bottom:8px;">${a.applicantName}</div>
+          <div class="ac-score score-${getScoreClass(a.score)}" style="margin-bottom:12px;">${a.score}/10</div>
+          <p style="font-size:0.85rem; color:var(--text-3); margin-bottom:12px;">${a.feedback.substring(0, 100)}...</p>
+          <div class="ai-rec-box">
+            <strong>AI Insight:</strong> ${i===0?'Perfect alignment with core requirements.': 'Strong candidate but missing some niche skills.'}
+          </div>
+        </div>
+      `).join('');
+      document.getElementById('compareModal').style.display = 'flex';
+    };
+
+    function updateJobSelect(apps) {
+      const select = document.getElementById('appJobSelect');
+      const jobs = [...new Set(apps.map(a => JSON.stringify({id: a.jobId, title: a.jobTitle})))].map(j => JSON.parse(j));
+      const current = select.value;
+      select.innerHTML = '<option value="all">All Applications</option>';
+      jobs.forEach(j => {
+        const opt = document.createElement('option'); opt.value = j.id; opt.textContent = j.title; select.appendChild(opt);
+      });
+      select.value = current;
+    }
+
+    window.onAppJobChange = function() {
+      const jobId = document.getElementById('appJobSelect').value;
+      const compareBtn = document.getElementById('compareBtn');
+      if (jobId === 'all') {
+        compareBtn.style.display = 'none'; document.getElementById('jobChartWrap').style.display = 'none';
+        renderApplicants(currentApps);
+      } else {
+        compareBtn.style.display = 'block';
+        const filtered = currentApps.filter(a => a.jobId === jobId);
+        renderApplicants(filtered);
+        fetchJobStats(jobId);
+      }
+    };
+
+    async function fetchJobStats(jobId) {
+      try {
+        const res = await fetch(`/api/jobs/${jobId}/stats`, { headers: { Authorization: 'Bearer ' + token } });
+        const stats = await res.json();
+        renderStatsChart(stats);
+      } catch (e) {}
+    }
+
+    function renderStatsChart(stats) {
+      const wrap = document.getElementById('jobChartWrap'); wrap.style.display = 'block';
+      const ctx = document.getElementById('jobStatsChart').getContext('2d');
+      if (myChart) myChart.destroy();
+      myChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Applicants', 'Accepted', 'Avg Score (x10)'],
+          datasets: [{ data: [stats.totalApplicants, stats.acceptedCount, stats.avgScore*10], backgroundColor: ['#a78bfa', '#34d399', '#38bdf8'], borderRadius: 12 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    window.setStatus = async function(id, status) {
+      await fetch('/api/applications/'+id+'/status', { method: 'PATCH', headers: { Authorization: 'Bearer '+token, 'Content-Type': 'application/json' }, body: JSON.stringify({status}) });
+      loadApplicants();
+    };
+
+    function getScoreClass(s) { return s >= 8 ? 'high' : s >= 5 ? 'mid' : 'low'; }
+
+    async function loadChatMessages() {
+      if (!currentChatAppId) return;
+      const res = await fetch('/api/messages/' + currentChatAppId, { headers: { Authorization: 'Bearer ' + token } });
+      const msgs = await res.json();
+      const chatBody = document.getElementById('chatBody'); chatBody.innerHTML = '';
+      msgs.forEach(msg => {
+        const isMine = msg.senderId === user.id;
+        chatBody.insertAdjacentHTML('beforeend', `<div style="align-self: ${isMine?'flex-end':'flex-start'}; max-width: 80%; background: ${isMine?'var(--primary)':'var(--bg-2)'}; padding: 12px 16px; border-radius: 12px; color: ${isMine?'#fff':'var(--text)'};">${msg.text}</div>`);
+      });
+      chatBody.scrollTop = chatBody.scrollHeight;
+    }
+
+    window.sendChatMessage = async function(e) {
+      e.preventDefault(); const input = document.getElementById('chatInput'); const text = input.value.trim();
+      if (!text || !currentChatAppId) return; input.value = '';
+      await fetch('/api/messages/' + currentChatAppId, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ text }) });
+      loadChatMessages();
+    };
+
+    loadApplicants();
+  </script>
+</body>
+</html>

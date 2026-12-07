@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apply — HireMatch</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  <style>
+    .cv-preview-container {
+      margin-top: 16px; border-radius: var(--radius); border: 1px solid var(--border);
+      overflow: hidden; display: none; background: #fff;
+    }
+    #cvCanvas { width: 100%; height: auto; }
+    .job-actions { display: flex; gap: 12px; margin-top: 20px; }
+    .btn-save.saved { background: var(--surface-2); color: var(--primary); border-color: var(--primary); }
+
+    /* New Form Grid */
+    .apply-form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .apply-form-grid .full-width {
+      grid-column: span 2;
+    }
+
+    /* Tags Input */
+    .tags-input-container {
+      display: flex; flex-wrap: wrap; gap: 8px; padding: 10px;
+      border: 1px solid var(--border-light); border-radius: var(--radius);
+      background: var(--surface); transition: border-color 0.2s;
+    }
+    .tags-input-container:focus-within { border-color: var(--primary); }
+    .tag-item {
+      display: flex; align-items: center; gap: 6px;
+      padding: 4px 12px; background: var(--primary); color: #fff;
+      border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+    }
+    .tag-item .remove-tag {
+      cursor: pointer; opacity: 0.7; font-size: 1.1rem;
+    }
+    .tag-item .remove-tag:hover { opacity: 1; }
+    .tags-input-container input {
+      border: none; outline: none; background: transparent;
+      color: var(--text); font-size: 0.9rem; flex: 1; min-width: 120px;
+    }
+
+    @media (max-width: 768px) {
+      .apply-form-grid { grid-template-columns: 1fr; }
+      .apply-form-grid .full-width { grid-column: span 1; }
+    }
+
+    .scan-line {
+      position: absolute; top: 0; left: 0; width: 100%; height: 3px;
+      background: linear-gradient(90deg, transparent, var(--primary), var(--accent), transparent);
+      box-shadow: 0 0 20px var(--primary);
+      z-index: 10;
+      animation: scanMove 3s linear infinite;
+      opacity: 0.8;
+    }
+    @keyframes scanMove {
+      0% { top: 0%; opacity: 0; }
+      10% { opacity: 0.8; }
+      90% { opacity: 0.8; }
+      100% { top: 100%; opacity: 0; }
+    }
+  </style>
+
+</head>
+<body class="apply-page">
+
+  <div class="ai-overlay" id="aiOverlay" role="dialog" aria-modal="true" aria-labelledby="aiOverlayTitle" aria-hidden="true">
+    <div class="scan-line"></div>
+    <div class="ai-spinner" aria-hidden="true"></div>
+    <h3 id="aiOverlayTitle">Gemini AI is analyzing your CV</h3>
+    <p>This usually takes 10–20 seconds</p>
+    <div class="ai-steps">
+      <div class="ai-step active" id="step1"><span class="ai-step-dot" aria-hidden="true"></span>Extracting CV content</div>
+      <div class="ai-step" id="step2"><span class="ai-step-dot" aria-hidden="true"></span>Matching skills &amp; experience</div>
+      <div class="ai-step" id="step3"><span class="ai-step-dot" aria-hidden="true"></span>Generating AI feedback</div>
+      <div class="ai-step" id="step4"><span class="ai-step-dot" aria-hidden="true"></span>Calculating compatibility score</div>
+    </div>
+  </div>
+
+  <header class="header">
+    <a href="index.html" class="logo">Hire<span>Match</span></a>
+    <nav class="nav" aria-label="Apply">
+      <span class="nav-link active" data-i18n="apply">Apply</span>
+    </nav>
+    <div class="header-actions">
+      <div class="user-actions-group">
+        <button type="button" class="theme-toggle" aria-label="Toggle color theme"></button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" data-lang="ar" onclick="setLanguage('ar')">عربي</button>
+        </div>
+        <a href="index.html" class="btn-outline" data-i18n="backToJobs">← Back to Jobs</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="apply-shell">
+    <p class="apply-eyebrow"><span class="apply-eyebrow-dot" aria-hidden="true"></span> <span data-i18n="smartApp">Smart application</span></p>
+
+    <div class="apply-wrap">
+
+      <div class="apply-job-card" id="jobInfo">
+        <div class="loading-spinner" aria-label="Loading job"></div>
+      </div>
+
+      <div class="apply-form-wrap">
+        <div id="applyForm">
+          <div class="apply-steps" aria-hidden="true">
+            <div class="apply-step is-active" data-i18n="stepDetails">1 · Details</div>
+            <div class="apply-step" data-i18n="stepCV">2 · CV</div>
+            <div class="apply-step" data-i18n="stepAI">3 · AI result</div>
+          </div>
+          <h2 data-i18n="applyTitle">Apply for this role</h2>
+          <p class="apply-subtitle" data-i18n="applySubtitle">Upload a text-based PDF CV. Our AI compares it to this job and returns a match score, strengths, and tailored tips.</p>
+
+          <form class="auth-form apply-form-grid" id="applicationForm" enctype="multipart/form-data">
+
+
+            <!-- Row 1: Name & Email -->
+            <div class="form-group" id="groupName">
+              <label for="appName">Full Name *</label>
+              <input type="text" id="appName" placeholder="Your name" required>
+            </div>
+            <div class="form-group" id="groupEmail">
+              <label for="appEmail">Email Address *</label>
+              <input type="email" id="appEmail" placeholder="you@example.com" required>
+            </div>
+
+            <!-- Row 2: Role & Experience -->
+            <div class="form-group">
+              <label for="appRole">Desired Position *</label>
+              <input type="text" id="appRole" placeholder="e.g. AI Engineer, Frontend Developer" required>
+            </div>
+            <div class="form-group">
+              <label for="appExpLevel">Experience Level *</label>
+              <select id="appExpLevel" required>
+                <option value="" disabled selected>Select level</option>
+                <option value="fresh">Fresh Graduate</option>
+                <option value="junior">Junior (1-2 years)</option>
+                <option value="mid">Mid-Level (3-5 years)</option>
+                <option value="senior">Senior (5+ years)</option>
+                <option value="lead">Lead / Architect</option>
+              </select>
+            </div>
+
+
+
+
+
+            <!-- Row 5: Work Type & Location -->
+            <div class="form-group">
+              <label for="appWorkType">Preferred Work Type *</label>
+              <select id="appWorkType" required>
+                <option value="remote">Remote</option>
+                <option value="hybrid">Hybrid</option>
+                <option value="onsite">On-site</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="appLocation">Country / Location *</label>
+              <input type="text" id="appLocation" placeholder="e.g. Cairo, Egypt" required>
+            </div>
+
+            <!-- Row 6: LinkedIn & Portfolio -->
+            <div class="form-group">
+              <label for="appLinkedIn">LinkedIn Profile *</label>
+              <input type="url" id="appLinkedIn" placeholder="https://linkedin.com/in/username" required>
+            </div>
+            <div class="form-group">
+              <label for="appPortfolio">Portfolio / GitHub URL</label>
+              <input type="url" id="appPortfolio" placeholder="https://github.com/username">
+            </div>
+
+            <!-- Row 7: Salary & Industry -->
+            <div class="form-group">
+              <label for="appSalary">Expected Salary ($)</label>
+              <input type="text" id="appSalary" placeholder="e.g. 5000/mo">
+            </div>
+            <div class="form-group">
+              <label for="appIndustry">Preferred Industry</label>
+              <input type="text" id="appIndustry" placeholder="e.g. FinTech, AI, HealthCare">
+            </div>
+
+            <!-- Row 8: Languages & Cover Letter -->
+            <div class="form-group">
+              <label for="appLang">English Proficiency *</label>
+              <select id="appLang" required>
+                <option value="A1">A1 - Beginner</option>
+                <option value="A2">A2 - Elementary</option>
+                <option value="B1">B1 - Intermediate</option>
+                <option value="B2">B2 - Upper Intermediate</option>
+                <option value="C1">C1 - Advanced</option>
+                <option value="C2">C2 - Proficient / Native</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="coverLetter">Cover Letter (Optional PDF)</label>
+              <input type="file" id="coverLetter" accept=".pdf">
+            </div>
+
+            <!-- Row 9: CV Upload (Full Width) -->
+            <div class="form-group full-width">
+              <label for="cvFile">CV (PDF) *</label>
+              <div class="file-drop" id="cvDrop" role="button" tabindex="0" aria-label="Upload CV, PDF only">
+                <div class="file-drop-inner">
+                  <span class="fd-icon" aria-hidden="true">📄</span>
+                  <span class="fd-text" id="cvFileName">Drop your PDF here or click to browse</span>
+                  <span class="fd-hint">PDF only · max 10 MB</span>
+                </div>
+                <input type="file" id="cvFile" accept=".pdf,application/pdf" hidden>
+              </div>
+              <div class="cv-preview-container" id="cvPreviewContainer">
+                <canvas id="cvCanvas"></canvas>
+              </div>
+            </div>
+
+            <div id="appError" class="form-error full-width"></div>
+            <button type="submit" class="btn-primary btn-full full-width" id="submitAppBtn">Analyze my CV with AI</button>
+          </form>
+        </div>
+
+        <div id="applyResult" style="display:none">
+          <div class="result-card">
+            <div class="result-header">
+              <h2>Analysis complete</h2>
+              <p>How your CV lines up with this position</p>
+            </div>
+
+            <div class="result-meta">
+              <div class="result-meta-item">
+                <div class="rm-val" id="metaScore">—</div>
+                <div class="rm-label">Match score</div>
+              </div>
+              <div class="result-meta-item">
+                <div class="rm-val" id="metaATS">—</div>
+                <div class="rm-label">ATS Score</div>
+              </div>
+              <div class="result-meta-item">
+                <div class="rm-val" id="metaTrust">—</div>
+                <div class="rm-label">Trust Score</div>
+              </div>
+              <div class="result-meta-item">
+                <div class="rm-val" id="metaReadability">—</div>
+                <div class="rm-label">Readability</div>
+              </div>
+            </div>
+
+            <div id="fraudAlertBox" class="apply-alert warning" style="display:none; margin: 20px 0; border-radius: var(--radius); padding: 15px; background: rgba(255, 100, 100, 0.1); border: 1px solid #ff4444; color: #ff4444;">
+              <strong>⚠️ AI Integrity Alert:</strong> <span id="fraudAlertText"></span>
+            </div>
+
+            <div class="score-display">
+              <div class="score-circle" id="scoreCircle">
+                <span class="score-number" id="scoreNumber">0</span>
+                <span class="score-denom">/10</span>
+              </div>
+              <div class="score-info">
+                <div class="score-label" id="scoreLabel">Analyzing…</div>
+                <div class="score-bar-wrap">
+                  <div class="score-bar" id="scoreBar"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="feedback-section">
+              <h3>Summary</h3>
+              <p id="feedbackText"></p>
+            </div>
+
+            <div class="strengths-section">
+              <h3>Your strengths</h3>
+              <ul id="strengthsList"></ul>
+            </div>
+
+            <div class="suggestions-section">
+              <h3>Suggestions</h3>
+              <ul id="suggestionsList"></ul>
+            </div>
+
+            <div class="result-actions">
+              <a href="index.html" class="btn-outline">Browse jobs</a>
+              <button type="button" class="btn-primary" onclick="window.location.href='index.html'">Find another role</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const jobId = params.get('id');
+  if (!jobId) window.location.href = 'index.html';
+
+  const token = localStorage.getItem('hm_token');
+  const user = JSON.parse(localStorage.getItem('hm_user') || 'null');
+
+  // Pre-fill from profile
+  if (user) {
+    const nameInp = document.getElementById('appName');
+    const emailInp = document.getElementById('appEmail');
+    if (nameInp) nameInp.value = user.name || '';
+    if (emailInp) emailInp.value = user.email || '';
+    
+    // Optional: Hide groups if already filled
+    // Optional: Hide groups if already filled and valid
+    if (user.name && user.email) {
+      document.getElementById('groupName').style.display = 'none';
+      document.getElementById('groupEmail').style.display = 'none';
+    } else {
+      document.getElementById('groupName').style.display = 'block';
+      document.getElementById('groupEmail').style.display = 'block';
+    }
+  }
+
+  const cvDrop = document.getElementById('cvDrop');
+  const cvInput = document.getElementById('cvFile');
+  
+  cvDrop.addEventListener('click', () => cvInput.click());
+  cvDrop.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cvInput.click(); }
+  });
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    cvDrop.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); cvDrop.classList.add('file-drag'); });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    cvDrop.addEventListener(ev, (e) => { e.preventDefault(); e.stopPropagation(); cvDrop.classList.remove('file-drag'); });
+  });
+  cvDrop.addEventListener('drop', (e) => {
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f && f.type === 'application/pdf') {
+      cvInput.files = e.dataTransfer.files;
+      onCVSelected(cvInput);
+    }
+  });
+  
+  cvInput.addEventListener('change', function () { onCVSelected(this); });
+
+
+
+  async function loadJob() {
+    try {
+      const res = await fetch('/api/jobs/' + jobId);
+      const job = await res.json();
+      const el = document.getElementById('jobInfo');
+      el.innerHTML = `
+        <div class="apc-img-wrap">
+          ${job.imageUrl ? `<img src="${job.imageUrl}" alt="${job.title}">` : '<div class="apc-no-img" aria-hidden="true">🏢</div>'}
+        </div>
+        <div class="apc-details">
+          <span class="tag tag-cat">${job.category || '—'}</span>
+          <h2>${job.title}</h2>
+          <p class="apc-company">${job.companyName || ''}</p>
+          <div class="apc-meta">
+            <span>⏱ ${job.experience || '—'} exp</span>
+            ${job.skills ? `<span>🛠 ${job.skills}</span>` : ''}
+          </div>
+          <p class="apc-desc">${job.description}</p>
+          <div class="job-actions">
+            <button class="btn-outline btn-save" id="saveJobBtn" onclick="toggleSave()">⭐ Save for later</button>
+          </div>
+        </div>
+      `;
+      checkIfSaved();
+      document.title = `Apply · ${job.title} — HireMatch`;
+    } catch (e) {
+      document.getElementById('jobInfo').innerHTML = '<p class="form-error" style="padding:24px">Failed to load job.</p>';
+    }
+  }
+  loadJob();
+
+  async function onCVSelected(input) {
+    const file = input.files[0];
+    if (!file) return;
+
+    console.log('📄 CV Selected:', file.name);
+    const fileNameEl = document.getElementById('cvFileName');
+    const dropZone = document.getElementById('cvDrop');
+    
+    fileNameEl.textContent = '✓ ' + file.name;
+    dropZone.classList.add('has-file');
+    
+    // Attempt preview (non-blocking)
+    try {
+      previewPDF(file);
+    } catch (e) {
+      console.warn('Preview failed:', e);
+    }
+    
+    // Smart Pre-scan
+    const btn = document.getElementById('submitAppBtn');
+    const originalText = btn.textContent;
+    
+    // Visual feedback in drop zone too
+    const originalHint = fileNameEl.textContent;
+    fileNameEl.textContent = '🔍 Scanning content...';
+    
+    btn.disabled = true;
+    btn.textContent = '🔍 Smart Scanning CV...';
+    
+    const formData = new FormData();
+    formData.append('cv', file);
+    
+    try {
+      console.log('🤖 Starting AI Pre-scan...');
+      const res = await fetch('/api/applications/pre-scan', { 
+        method: 'POST', 
+        body: formData 
+      });
+      
+      if (res.ok) {
+        const data = await res.json();
+        console.log('✅ Scan results:', data);
+        applySmartPreFill(data);
+      } else {
+        const errData = await res.json();
+        console.warn('Scan API returned error:', errData.error);
+      }
+    } catch (e) {
+      console.error('Smart scan request failed:', e);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = originalText;
+      fileNameEl.textContent = '✓ ' + file.name;
+    }
+  }
+
+  function applySmartPreFill(data) {
+    const mapping = {
+      'appRole': data.role,
+      'appExpLevel': data.experienceLevel,
+      'appLocation': data.location,
+      'appLinkedIn': data.linkedin,
+      'appPortfolio': data.portfolio,
+      'appIndustry': data.industry,
+      'appLang': data.language
+    };
+
+    for (const [id, val] of Object.entries(mapping)) {
+      const el = document.getElementById(id);
+      if (el && val) {
+        el.value = val;
+        // Visual cue instead of hiding
+        el.style.borderColor = 'var(--success)';
+      }
+    }
+
+    if (Array.isArray(data.skills) && data.skills.length > 0) {
+      // Skills tags logic removed as it doesn't match this page's structure
+    }
+    
+    // Add a small notification
+    const errEl = document.getElementById('appError');
+    errEl.innerHTML = '<div class="apply-alert info" style="background: rgba(var(--rgb-p), 0.1); color: var(--primary); border: 1px solid var(--primary);">✨ AI found most details in your CV! Just fill in the rest.</div>';
+  }
+
+  async function previewPDF(file) {
+    if (!window.pdfjsLib) {
+      // Fallback if global not found
+      window.pdfjsLib = window['pdfjs-dist/build/pdf'];
+    }
+    if (!window.pdfjsLib) return;
+
+    const reader = new FileReader();
+    reader.onload = async function() {
+      const typedarray = new Uint8Array(this.result);
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+      
+      try {
+        const pdf = await pdfjsLib.getDocument(typedarray).promise;
+        const page = await pdf.getPage(1);
+        const viewport = page.getViewport({ scale: 1.0 });
+        const canvas = document.getElementById('cvCanvas');
+        const context = canvas.getContext('2d');
+        canvas.height = viewport.height;
+        canvas.width = viewport.width;
+        
+        await page.render({ canvasContext: context, viewport: viewport }).promise;
+        document.getElementById('cvPreviewContainer').style.display = 'block';
+      } catch (e) {
+        console.error('PDF preview rendering failed:', e);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  async function checkIfSaved() {
+    if (!token) return;
+    try {
+      const res = await fetch('/api/jobs/saved', { headers: { 'Authorization': 'Bearer ' + token } });
+      const saved = await res.json();
+      const btn = document.getElementById('saveJobBtn');
+      if (saved.some(j => j._id === jobId)) {
+        btn.classList.add('saved');
+        btn.textContent = '⭐ Saved';
+      }
+    } catch (e) {}
+  }
+
+  async function toggleSave() {
+    if (!token) {
+      window.location.href = 'sign.html';
+      return;
+    }
+    try {
+      const res = await fetch(`/api/jobs/${jobId}/save`, {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      const data = await res.json();
+      const btn = document.getElementById('saveJobBtn');
+      if (data.isSaved) {
+        btn.classList.add('saved');
+        btn.textContent = '⭐ Saved';
+      } else {
+        btn.classList.remove('saved');
+        btn.textContent = '⭐ Save for later';
+      }
+    } catch (e) {}
+  }
+
+  // (change listener is already registered above at line 306)
+
+  function startStepAnimation() {
+    const steps = ['step1', 'step2', 'step3', 'step4'];
+    let i = 0;
+    const interval = setInterval(() => {
+      if (i > 0) {
+        const prev = document.getElementById(steps[i - 1]);
+        if (prev) prev.className = 'ai-step done';
+      }
+      if (i < steps.length) {
+        const cur = document.getElementById(steps[i]);
+        if (cur) cur.className = 'ai-step active';
+        i++;
+      } else {
+        clearInterval(interval);
+      }
+    }, 2800);
+    return interval;
+  }
+
+  document.getElementById('applicationForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const errEl = document.getElementById('appError');
+    errEl.textContent = '';
+    errEl.innerHTML = '';
+    
+    const submitBtn = document.getElementById('submitAppBtn');
+    const cvFile = cvInput.files[0];
+    if (!cvFile) {
+      errEl.textContent = 'Please upload your CV (PDF).';
+      return;
+    }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Processing...';
+
+    const overlay = document.getElementById('aiOverlay');
+    overlay.classList.add('show');
+    overlay.setAttribute('aria-hidden', 'false');
+    const stepTimer = startStepAnimation();
+
+    const formData = new FormData();
+    formData.append('jobId', jobId);
+    formData.append('role', document.getElementById('appRole').value.trim());
+    formData.append('experienceLevel', document.getElementById('appExpLevel').value);
+    formData.append('workType', document.getElementById('appWorkType').value);
+    formData.append('location', document.getElementById('appLocation').value.trim());
+    formData.append('linkedin', document.getElementById('appLinkedIn').value.trim());
+    formData.append('portfolio', document.getElementById('appPortfolio').value.trim());
+    formData.append('salary', document.getElementById('appSalary').value.trim());
+    formData.append('industry', document.getElementById('appIndustry').value.trim());
+    formData.append('language', document.getElementById('appLang').value);
+    formData.append('name', document.getElementById('appName').value.trim());
+    formData.append('email', document.getElementById('appEmail').value.trim());
+    
+    formData.append('cv', cvFile);
+
+    const coverFile = document.getElementById('coverLetter').files[0];
+    if (coverFile) formData.append('coverLetter', coverFile);
+
+    try {
+      const headers = {};
+      if (token) headers['Authorization'] = 'Bearer ' + token;
+      
+      const res = await fetch('/api/applications', { 
+        method: 'POST', 
+        headers: headers,
+        body: formData 
+      });
+      const data = await res.json();
+      clearInterval(stepTimer);
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden', 'true');
+
+      if (!res.ok) {
+        errEl.innerHTML = '<div class="apply-alert">' + (data.error || 'Could not submit application.') + '</div>';
+        return;
+      }
+      showResult(data);
+    } catch (err) {
+      clearInterval(stepTimer);
+      overlay.classList.remove('show');
+      overlay.setAttribute('aria-hidden', 'true');
+      errEl.textContent = 'Server error. Is the app running?';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = t('btnAnalyze') || 'Analyze my CV with AI';
+    }
+  });
+
+  function showResult(data) {
+    document.getElementById('applyForm').style.display = 'none';
+    document.getElementById('applyResult').style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    const score = data.score || 0;
+    const ats = data.atsScore || 0;
+    const trust = data.trustScore || 0;
+    const readability = data.readabilityScore || 0;
+
+    document.getElementById('metaScore').textContent = score + '/10';
+    document.getElementById('metaATS').textContent = ats + '/10';
+    document.getElementById('metaTrust').textContent = trust + '/10';
+    document.getElementById('metaReadability').textContent = readability + '/10';
+
+    if (data.fraudAlert) {
+      document.getElementById('fraudAlertBox').style.display = 'block';
+      document.getElementById('fraudAlertText').textContent = data.fraudAlert;
+    } else {
+      document.getElementById('fraudAlertBox').style.display = 'none';
+    }
+
+    const scoreEl = document.getElementById('scoreNumber');
+    const circle = document.getElementById('scoreCircle');
+    const bar = document.getElementById('scoreBar');
+    const label = document.getElementById('scoreLabel');
+
+    circle.classList.remove('score-high', 'score-mid', 'score-low');
+    bar.classList.remove('bar-high', 'bar-mid', 'bar-low');
+    bar.style.width = '0%';
+
+    let current = 0;
+    const interval = setInterval(() => {
+      if (current >= score) {
+        clearInterval(interval);
+        return;
+      }
+      current++;
+      scoreEl.textContent = current;
+    }, 90);
+
+    if (score >= 8) {
+      circle.classList.add('score-high');
+      bar.classList.add('bar-high');
+      label.textContent = 'Strong match';
+    } else if (score >= 5) {
+      circle.classList.add('score-mid');
+      bar.classList.add('bar-mid');
+      label.textContent = 'Good potential';
+    } else {
+      circle.classList.add('score-low');
+      bar.classList.add('bar-low');
+      label.textContent = 'Room to grow';
+    }
+
+    requestAnimationFrame(() => {
+      bar.style.width = score * 10 + '%';
+    });
+
+    document.getElementById('feedbackText').textContent = data.feedback || '';
+
+    const sugList = document.getElementById('suggestionsList');
+    sugList.innerHTML = '';
+    (data.suggestions || []).forEach((s) => {
+      const li = document.createElement('li');
+      li.textContent = s;
+      sugList.appendChild(li);
+    });
+
+    const strList = document.getElementById('strengthsList');
+    strList.innerHTML = '';
+    (data.strengths || []).forEach((s) => {
+      const li = document.createElement('li');
+      li.textContent = s;
+      strList.appendChild(li);
+    });
+  }
+</script>
+</body>
+</html>
+
+

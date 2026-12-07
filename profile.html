@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profile — HireMatch</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+<body class="profile-page">
+
+  <header class="header">
+    <a href="index.html" class="logo">Hire<span>Match</span></a>
+    <nav class="nav" aria-label="Account">
+      <span class="nav-link active" data-i18n="profile">Profile</span>
+    </nav>
+    <div class="header-actions">
+      <div class="user-actions-group">
+        <button type="button" class="theme-toggle" aria-label="Toggle color theme"></button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" data-lang="ar" onclick="setLanguage('ar')">عربي</button>
+        </div>
+        <a href="index.html" class="btn-outline" data-i18n="navJobs">Jobs</a>
+        <a href="company-dashboard.html" class="btn-outline" id="dashFromProfile" style="display:none" data-i18n="dashboard">Dashboard</a>
+        <button type="button" class="btn-outline" id="logoutBtn" data-i18n="logout">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="profile-shell">
+    <div class="profile-card">
+      <div class="profile-card-inner">
+        <div class="profile-avatar" id="profileAvatar" aria-hidden="true">?</div>
+        <div class="profile-meta">
+          <h1 id="profileName">Loadingâ€¦</h1>
+          <p class="profile-email" id="profileEmail"></p>
+          <p class="profile-headline" id="profileHeadline"></p>
+          <span class="profile-badge" id="profileTypeBadge">Account</span>
+        </div>
+
+        <p id="profileLoadError" class="form-error" style="display:none"></p>
+
+        <form class="auth-form profile-form" id="profileForm" style="display:none">
+          <div class="form-group">
+            <label for="pfName" data-i18n="displayName">Display name</label>
+            <input type="text" id="pfName" required maxlength="80" autocomplete="name">
+          </div>
+          <div class="form-group">
+            <label for="pfHeadline" data-i18n="headline">Headline</label>
+            <input type="text" id="pfHeadline" maxlength="160" data-i18n-placeholder="phHeadline" placeholder="e.g. Product designer Â· 5 yrs experience">
+          </div>
+          <div class="form-group">
+            <label for="pfLocation" data-i18n="location">Location</label>
+            <input type="text" id="pfLocation" maxlength="120" data-i18n-placeholder="phLocation" placeholder="City, country">
+          </div>
+          <div class="form-group">
+            <label for="pfBio" data-i18n="bio">Bio</label>
+            <textarea id="pfBio" rows="5" maxlength="4000" data-i18n-placeholder="phBio" placeholder="Short intro for recruiters (optional)"></textarea>
+          </div>
+          <div id="pfError" class="form-error"></div>
+          <div id="pfSuccess" class="form-success"></div>
+          <button type="submit" class="btn-primary btn-full" id="pfSaveBtn" data-i18n="saveChanges">Save changes</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const token = localStorage.getItem('hm_token');
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem('hm_user') || 'null');
+  } catch (e) {
+    stored = null;
+  }
+
+  if (!token || !stored) {
+    window.location.href = 'sign.html';
+  }
+
+  if (stored) {
+    const dashBtn = document.getElementById('dashFromProfile');
+    dashBtn.style.display = 'inline-block';
+    dashBtn.href = stored.type === 'company' ? 'company-dashboard.html' : 'user-dashboard.html';
+  }
+
+  document.getElementById('logoutBtn').onclick = () => {
+    localStorage.removeItem('hm_token');
+    localStorage.removeItem('hm_user');
+    window.location.href = 'index.html';
+  };
+
+  function initials(name) {
+    if (!name || !name.trim()) return '?';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  async function loadProfile() {
+    const errEl = document.getElementById('profileLoadError');
+    errEl.style.display = 'none';
+    try {
+      const res = await fetch('/api/me', { headers: { Authorization: 'Bearer ' + token } });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load profile');
+
+      document.getElementById('profileAvatar').textContent = initials(data.name);
+      document.getElementById('profileName').textContent = data.name;
+      document.getElementById('profileEmail').textContent = data.email;
+      const hl = document.getElementById('profileHeadline');
+      if (data.headline && data.headline.trim()) {
+        hl.textContent = data.headline.trim();
+        hl.style.display = 'block';
+      } else {
+        hl.textContent = '';
+        hl.style.display = 'none';
+      }
+      document.getElementById('profileTypeBadge').textContent =
+        data.type === 'company' ? 'Company account' : 'Job seeker';
+
+      document.getElementById('pfName').value = data.name || '';
+      document.getElementById('pfHeadline').value = data.headline || '';
+      document.getElementById('pfLocation').value = data.location || '';
+      document.getElementById('pfBio').value = data.bio || '';
+
+      document.getElementById('profileForm').style.display = 'flex';
+      document.title = data.name + ' — HireMatch';
+    } catch (e) {
+      errEl.textContent = e.message || 'Could not load profile.';
+      errEl.style.display = 'block';
+    }
+  }
+  loadProfile();
+
+  document.getElementById('profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = document.getElementById('pfError');
+    const ok = document.getElementById('pfSuccess');
+    err.textContent = '';
+    ok.textContent = '';
+
+    const body = {
+      name: document.getElementById('pfName').value.trim(),
+      headline: document.getElementById('pfHeadline').value.trim(),
+      location: document.getElementById('pfLocation').value.trim(),
+      bio: document.getElementById('pfBio').value.trim()
+    };
+
+    const btn = document.getElementById('pfSaveBtn');
+    btn.disabled = true;
+    const prev = btn.textContent;
+    btn.textContent = 'Savingâ€¦';
+
+    try {
+      const res = await fetch('/api/me', {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Save failed');
+
+      const u = data.user;
+      localStorage.setItem(
+        'hm_user',
+        JSON.stringify({
+          id: u.id,
+          name: u.name,
+          email: u.email,
+          type: u.type
+        })
+      );
+
+      document.getElementById('profileAvatar').textContent = initials(u.name);
+      document.getElementById('profileName').textContent = u.name;
+      const hl = document.getElementById('profileHeadline');
+      if (u.headline && u.headline.trim()) {
+        hl.textContent = u.headline.trim();
+        hl.style.display = 'block';
+      } else {
+        hl.textContent = '';
+        hl.style.display = 'none';
+      }
+      ok.textContent = 'Profile updated.';
+    } catch (e2) {
+      err.textContent = e2.message || 'Error';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prev;
+    }
+  });
+</script>
+</body>
+</html>
+
+

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign In — HireMatch</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+
+</head>
+<body class="auth-page">
+
+  <header class="header">
+    <a href="index.html" class="logo">Hire<span>Match</span></a>
+    <div class="header-actions">
+      <div class="user-actions-group">
+        <button type="button" class="theme-toggle" aria-label="Toggle color theme"></button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" data-lang="ar" onclick="setLanguage('ar')">عربي</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="auth-wrap">
+    <!-- Brand Side -->
+    <aside class="auth-brand">
+      <div class="auth-brand-bg">
+        <div class="ab-orb ab-orb1"></div>
+        <div class="ab-orb ab-orb2"></div>
+        <div class="ab-orb ab-orb3"></div>
+      </div>
+      <div class="auth-brand-content">
+        <a href="index.html" class="logo logo-light">Hire<span>Match</span></a>
+        <h2 data-i18n="authHeroTitle">Your career,<br>supercharged.</h2>
+        <p data-i18n="authHeroDesc">Our AI analyzes your CV against job requirements and gives you a compatibility score with personalized improvement tips.</p>
+        <div class="auth-features">
+          <div class="af-item"><span class="af-icon">🎯</span><span data-i18n="feat1">Compatibility Scoring</span></div>
+          <div class="af-item"><span class="af-icon">🤖</span><span data-i18n="feat2">AI-Powered Analysis</span></div>
+          <div class="af-item"><span class="af-icon">📈</span><span data-i18n="feat3">CV Improvement Tips</span></div>
+          <div class="af-item"><span class="af-icon">🏢</span><span data-i18n="feat4">Top Companies</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Form Side -->
+    <main class="auth-main">
+      <div class="auth-card">
+
+        <!-- Tabs -->
+        <div class="auth-tabs">
+          <button class="auth-tab active" id="tabSignin" onclick="switchTab('signin')" data-i18n="signIn">Sign In</button>
+          <button class="auth-tab" id="tabRegister" onclick="switchTab('register')" data-i18n="signUp">Register</button>
+        </div>
+
+        <!-- Sign In Form -->
+        <div id="signinPanel">
+          <form class="auth-form" id="signinForm">
+            <div class="form-group">
+              <label data-i18n="email">Email</label>
+              <input type="email" id="siEmail" data-i18n-placeholder="phEmail" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+              <label data-i18n="password">Password</label>
+              <div class="input-wrap">
+                <input type="password" id="siPassword" data-i18n-placeholder="phPass" placeholder="••••••••" required>
+                <button type="button" class="toggle-pw" onclick="togglePw('siPassword', this)" data-i18n="show">Show</button>
+              </div>
+            </div>
+            <div id="siError" class="form-error"></div>
+            <button type="submit" class="btn-primary btn-full" data-i18n="signIn">Sign In</button>
+          </form>
+        </div>
+
+        <!-- Register Form -->
+        <div id="registerPanel" style="display:none">
+          <form class="auth-form" id="registerForm">
+            <div class="form-group">
+              <label data-i18n="accType">Account Type</label>
+              <div class="type-toggle">
+                <button type="button" class="type-btn active" id="typeUser" onclick="setType('user')">
+                  <span>👤</span> <span data-i18n="jobSeeker">Job Seeker</span>
+                </button>
+                <button type="button" class="type-btn" id="typeCompany" onclick="setType('company')">
+                  <span>🏢</span> <span data-i18n="company">Company</span>
+                </button>
+              </div>
+              <input type="hidden" id="accountType" value="user">
+            </div>
+            <div class="form-group">
+              <label id="nameLabel" data-i18n="fullName">Full Name</label>
+              <input type="text" id="regName" data-i18n-placeholder="phName" placeholder="Your name" required>
+            </div>
+            <div class="form-group">
+              <label data-i18n="email">Email</label>
+              <input type="email" id="regEmail" data-i18n-placeholder="phEmail" placeholder="you@example.com" required>
+            </div>
+            <div class="form-group">
+              <label data-i18n="password">Password</label>
+              <div class="input-wrap">
+                <input type="password" id="regPassword" data-i18n-placeholder="phPass" placeholder="••••••••" required minlength="6">
+                <button type="button" class="toggle-pw" onclick="togglePw('regPassword', this)" data-i18n="show">Show</button>
+              </div>
+            </div>
+            <div id="regError" class="form-error"></div>
+            <button type="submit" class="btn-primary btn-full" data-i18n="regBtn">Register</button>
+          </form>
+        </div>
+
+        <p class="auth-footer-link"><a href="index.html" data-i18n="backHome">← Back to Home</a></p>
+      </div>
+    </main>
+  </div>
+
+<script>
+  // Check URL param to auto-open register
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('mode') === 'register') switchTab('register');
+
+  function switchTab(tab) {
+    document.getElementById('signinPanel').style.display = tab === 'signin' ? 'block' : 'none';
+    document.getElementById('registerPanel').style.display = tab === 'register' ? 'block' : 'none';
+    document.getElementById('tabSignin').classList.toggle('active', tab === 'signin');
+    document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+  }
+
+  function setType(type) {
+    document.getElementById('accountType').value = type;
+    document.getElementById('typeUser').classList.toggle('active', type === 'user');
+    document.getElementById('typeCompany').classList.toggle('active', type === 'company');
+    
+    const nameLabel = document.getElementById('nameLabel');
+    nameLabel.setAttribute('data-i18n', type === 'company' ? 'companyName' : 'fullName');
+    nameLabel.textContent = type === 'company' ? t('companyName') : t('fullName');
+    
+    const regName = document.getElementById('regName');
+    regName.setAttribute('data-i18n-placeholder', type === 'company' ? 'phCompanyName' : 'phName');
+    regName.placeholder = type === 'company' ? t('phCompanyName') : t('phName');
+  }
+
+  function togglePw(id, btn) {
+    const inp = document.getElementById(id);
+    const isPassword = inp.type === 'password';
+    inp.type = isPassword ? 'text' : 'password';
+    btn.setAttribute('data-i18n', isPassword ? 'hide' : 'show');
+    btn.textContent = isPassword ? t('hide') : t('show');
+  }
+
+  // Sign In
+  document.getElementById('signinForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const email = document.getElementById('siEmail').value.trim();
+    const password = document.getElementById('siPassword').value;
+    const errEl = document.getElementById('siError');
+    errEl.textContent = '';
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({email, password})
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error || t('loginFailed'); return; }
+      localStorage.setItem('hm_token', data.token);
+      localStorage.setItem('hm_user', JSON.stringify(data.user));
+      if (data.user.type === 'company') window.location.href = 'company-dashboard.html';
+      else window.location.href = 'index.html';
+    } catch(err) {
+      errEl.textContent = t('serverError');
+    }
+  });
+
+  // Register
+  document.getElementById('registerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    const name = document.getElementById('regName').value.trim();
+    const email = document.getElementById('regEmail').value.trim();
+    const password = document.getElementById('regPassword').value;
+    const type = document.getElementById('accountType').value;
+    const errEl = document.getElementById('regError');
+    errEl.textContent = '';
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name, email, password, type})
+      });
+      const data = await res.json();
+      if (!res.ok) { errEl.textContent = data.error || t('regFailed'); return; }
+      localStorage.setItem('hm_token', data.token);
+      localStorage.setItem('hm_user', JSON.stringify(data.user));
+      if (data.user.type === 'company') window.location.href = 'company-dashboard.html';
+      else window.location.href = 'index.html';
+    } catch(err) {
+      errEl.textContent = t('serverError');
+    }
+  });
+</script>
+  <script src="app.js"></script>
+</body>
+</html>
+
+

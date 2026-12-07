@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — HireMatch</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script src="theme.js"></script>
+  <script src="i18n.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .dash-grid { display: grid; grid-template-columns: 1fr; gap: 32px; }
+    .status-pill {
+      padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase;
+    }
+    .status-pending { background: rgba(251, 191, 36, 0.15); color: var(--warning); border: 1px solid rgba(251, 191, 36, 0.3); }
+    .status-accepted { background: rgba(52, 211, 153, 0.15); color: var(--success); border: 1px solid rgba(52, 211, 153, 0.3); }
+    .status-rejected { background: rgba(248, 113, 113, 0.15); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.3); }
+    
+    .app-card, .saved-card {
+      padding: 24px; border-radius: var(--radius-lg);
+      background: var(--surface-glass); border: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); margin-bottom: 16px;
+      position: relative; overflow: hidden;
+    }
+    .app-card:hover, .saved-card:hover { border-color: var(--primary); transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+    .app-info h3, .saved-info h3 { font-family: var(--font-display); font-size: 1.1rem; margin-bottom: 6px; }
+    .app-info p, .saved-info p { font-size: 0.85rem; color: var(--text-3); }
+    
+    .score-badge {
+      width: 64px; height: 64px; border-radius: 50%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-weight: 800; font-family: var(--font-display);
+      background: var(--bg-3); border: 3px solid var(--primary); color: var(--primary-light);
+      box-shadow: 0 0 20px rgba(var(--rgb-p), 0.15);
+      line-height: 1; position: relative;
+    }
+    .score-badge span.num { font-size: 1.3rem; }
+    .score-badge span.total { font-size: 0.7rem; opacity: 0.7; margin-top: 2px; }
+
+    /* Modal Styles */
+    .modal-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; z-index: 2000;
+      padding: 20px;
+    }
+    .modal-content {
+      background: var(--bg); width: 100%; max-width: 800px; max-height: 90vh;
+      border-radius: 28px; border: 1px solid var(--border);
+      overflow-y: auto; padding: 48px; position: relative;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-close {
+      position: absolute; top: 24px; right: 24px; width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--bg-2); border-radius: 50%;
+      cursor: pointer; color: var(--text); transition: 0.2s; font-size: 1.4rem;
+    }
+    .modal-close:hover { background: var(--danger); color: #fff; transform: rotate(90deg); }
+    
+    .analysis-section { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--border); }
+    .analysis-section h4 { font-family: var(--font-display); color: var(--primary); margin-bottom: 16px; font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    
+    .score-grid { display: flex; justify-content: space-around; gap: 16px; margin-bottom: 32px; flex-wrap: wrap; }
+    .score-item { 
+      background: var(--bg-2); width: 80px; height: 80px; border-radius: 50%; 
+      display: flex; flex-direction: column; align-items: center; justify-content: center; 
+      border: 1px solid var(--border); transition: 0.3s;
+    }
+    .score-item:hover { transform: translateY(-6px); border-color: var(--primary); box-shadow: var(--glow); }
+    .score-item .val { font-size: 1.2rem; font-weight: 800; color: var(--primary); display: block; line-height: 1; }
+    .score-item .lab { font-size: 0.65rem; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; margin-top: 4px; }
+    
+    .tag-list { display: flex; flex-wrap: wrap; gap: 10px; }
+    .tag-s { background: rgba(var(--rgb-s), 0.1); color: var(--success); padding: 8px 16px; border-radius: 12px; font-size: 0.9rem; border: 1px solid rgba(var(--rgb-s), 0.2); }
+    .tag-g { background: rgba(248, 113, 113, 0.1); color: var(--danger); padding: 8px 16px; border-radius: 12px; font-size: 0.9rem; border: 1px solid rgba(248, 113, 113, 0.2); }
+    
+    /* Interview Prep Styles */
+    .prep-card { background: var(--bg-2); border-radius: 16px; padding: 20px; margin-bottom: 16px; border: 1px solid var(--border); transition: 0.2s; }
+    .prep-card:hover { border-color: var(--primary); background: var(--surface); }
+    .prep-q { font-weight: 700; color: var(--text); font-size: 1.05rem; margin-bottom: 8px; }
+    .prep-tip { font-size: 0.9rem; color: var(--text-3); padding-left: 12px; border-left: 3px solid var(--primary); }
+
+    .ai-badge { background: linear-gradient(135deg, var(--primary), var(--accent)); color: white; padding: 4px 10px; border-radius: 6px; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; margin-left: 8px; }
+    
+    /* Skill Chart Wrap */
+    .chart-wrap { height: 250px; margin-bottom: 32px; background: var(--bg-2); padding: 20px; border-radius: 16px; border: 1px solid var(--border); }
+
+    /* Timeline Styles - Restored */
+    .app-timeline { display: flex; align-items: center; justify-content: space-between; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); position: relative; }
+    .tl-step { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; z-index: 2; flex: 1; }
+    .tl-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--bg-3); border: 3px solid var(--border); transition: 0.3s; }
+    .tl-line { position: absolute; top: 22px; left: 12%; width: 76%; height: 2px; background: var(--border); z-index: 1; }
+    .tl-step.active .tl-dot { background: var(--primary); border-color: var(--primary); box-shadow: 0 0 12px var(--primary); }
+    .tl-step.completed .tl-dot { background: var(--success); border-color: var(--success); }
+    .tl-label { font-size: 0.75rem; color: var(--text-3); font-weight: 700; text-transform: uppercase; margin-top: 8px; text-align: center; }
+    .tl-step.active .tl-label { color: var(--primary-light); }
+    .tl-step.completed .tl-label { color: var(--text-2); }
+  </style>
+</head>
+<body class="dashboard-page">
+
+  <header class="header">
+    <a href="index.html" class="logo">Hire<span>Match</span></a>
+    <nav class="nav" aria-label="Dashboard">
+      <a href="index.html" class="nav-link" data-i18n="navJobs">Jobs</a>
+      <span class="nav-link active" data-i18n="myDashboard">My Dashboard</span>
+    </nav>
+    <div class="header-actions">
+      <div class="user-actions-group">
+        <button type="button" class="theme-toggle" aria-label="Toggle color theme"></button>
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" data-lang="en" onclick="setLanguage('en')">EN</button>
+          <button type="button" data-lang="ar" onclick="setLanguage('ar')">عربي</button>
+        </div>
+        <a href="profile.html" class="btn-outline" data-i18n="profile">Profile</a>
+        <button type="button" class="btn-outline" id="logoutBtn" data-i18n="logout">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="dashboard-wrap">
+    <aside class="dashboard-sidebar">
+      <div class="ds-brand" data-i18n="menu">Menu</div>
+      <nav class="ds-section">
+        <button class="ds-btn active" data-tab="applications">
+          <span class="ds-ico">📥</span> <span data-i18n="myApplications">My Applications</span>
+        </button>
+        <button class="ds-btn" data-tab="saved">
+          <span class="ds-ico">⭐</span> <span data-i18n="savedJobs">Saved Jobs</span>
+        </button>
+      </nav>
+    </aside>
+
+    <main class="dashboard-content">
+      <div id="applicationsTab">
+        <div class="progress-banner">
+          <div class="pb-info">
+            <h4 data-i18n="profileTitle">Complete your profile</h4>
+            <p style="font-size:0.8rem; color:var(--text-3)" data-i18n="profileSub">Add more details to increase your match accuracy.</p>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:0.75rem; font-weight:700; margin-bottom:6px; color:var(--primary)">75%</div>
+            <div class="pb-bar-bg"><div class="pb-bar-fill"></div></div>
+          </div>
+        </div>
+        <h1 class="dash-section-title" data-i18n="myApplications">My Applications</h1>
+        <p class="dash-section-sub" data-i18n="appDesc">Track the status of your job applications and AI feedback.</p>
+        <div id="applicationsList" class="dash-grid">
+          <div class="loading-spinner"></div>
+        </div>
+      </div>
+
+      <div id="savedTab" style="display:none">
+        <h1 class="dash-section-title" data-i18n="savedJobs">Saved Jobs</h1>
+        <p class="dash-section-sub" data-i18n="savedDesc">Jobs you've bookmarked for later.</p>
+        <div id="savedList" class="dash-grid">
+          <div class="loading-spinner"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Analysis Modal -->
+  <div id="analysisModal" class="modal-overlay">
+    <div class="modal-content">
+      <span class="modal-close" onclick="closeModal()">&times;</span>
+      <div id="analysisBody"></div>
+    </div>
+  </div>
+
+  <!-- Interview Prep Modal -->
+  <div id="prepModal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 650px;">
+      <span class="modal-close" onclick="closePrepModal()">&times;</span>
+      <div id="prepBody">
+        <h2 style="font-family:var(--font-display); margin-bottom:8px;">AI Interview Coach <span class="ai-badge">Gemini 2.0</span></h2>
+        <p style="color:var(--text-3); margin-bottom:24px;">Tailored questions based on your CV and this job description.</p>
+        <div id="prepContent"><div class="loading-spinner"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Modal -->
+  <div id="chatModal" class="modal-overlay" style="z-index: 3000;">
+    <div class="modal-content" style="max-width: 500px; padding: 0; display: flex; flex-direction: column; height: 600px; max-height: 85vh;">
+      <div style="padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--bg-2); border-radius: 24px 24px 0 0;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: white; display: flex; align-items: center; justify-content: center; font-weight: bold; font-family: var(--font-display);">HR</div>
+          <div>
+            <h4 style="margin: 0; font-family: var(--font-display); font-size: 1.1rem; color: var(--text);" id="chatJobTitle">Company HR</h4>
+            <p style="margin: 0; font-size: 0.8rem; color: var(--success);">Online</p>
+          </div>
+        </div>
+        <span class="modal-close" onclick="closeChatModal()" style="position: relative; top: 0; right: 0; cursor: pointer; font-size: 24px;">&times;</span>
+      </div>
+      <div id="chatBody" style="flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; background: var(--bg);"></div>
+      <div style="padding: 16px 24px; border-top: 1px solid var(--border); background: var(--bg-2); border-radius: 0 0 24px 24px;">
+        <form id="chatForm" style="display: flex; gap: 12px;" onsubmit="sendChatMessage(event)">
+          <input type="text" id="chatInput" placeholder="Type a message..." required style="flex: 1; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--text); outline: none;">
+          <button type="submit" class="btn-primary" style="border-radius: 50%; width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center;">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = localStorage.getItem('hm_token');
+    const user = JSON.parse(localStorage.getItem('hm_user') || 'null');
+    if (!token || !user) window.location.href = 'sign.html';
+
+    let currentChatAppId = null;
+    let chatInterval = null;
+    let analysisChart = null;
+
+    // Global scope functions
+    window.openChatModal = function(jobTitle, appId) {
+      currentChatAppId = appId;
+      const titleEl = document.getElementById('chatJobTitle');
+      if (titleEl) titleEl.textContent = jobTitle;
+      document.getElementById('chatModal').style.display = 'flex';
+      loadChatMessages();
+      if (chatInterval) clearInterval(chatInterval);
+      chatInterval = setInterval(loadChatMessages, 5000);
+    };
+    
+    window.closeChatModal = function() {
+      document.getElementById('chatModal').style.display = 'none';
+      if (chatInterval) clearInterval(chatInterval);
+      currentChatAppId = null;
+    };
+
+    window.closeModal = function() {
+      document.getElementById('analysisModal').style.display = 'none';
+    };
+
+    window.closePrepModal = function() {
+      document.getElementById('prepModal').style.display = 'none';
+    };
+
+    document.getElementById('logoutBtn').onclick = () => {
+      localStorage.removeItem('hm_token');
+      localStorage.removeItem('hm_user');
+      window.location.href = 'index.html';
+    };
+
+    // Tab switching
+    const tabs = document.querySelectorAll('.ds-btn');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        tabs.forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        const target = tab.dataset.tab;
+        document.getElementById('applicationsTab').style.display = target === 'applications' ? 'block' : 'none';
+        document.getElementById('savedTab').style.display = target === 'saved' ? 'block' : 'none';
+        if (target === 'applications') loadApplications();
+        else loadSavedJobs();
+      });
+    });
+
+    async function loadApplications() {
+      const list = document.getElementById('applicationsList');
+      if (!list) return;
+      list.innerHTML = '<div class="loading-spinner"></div>';
+      try {
+        const res = await fetch('/api/applications/me', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const apps = await res.json();
+        const isAr = getLocale() === 'ar';
+        if (!apps || apps.length === 0) {
+          list.innerHTML = `<p style="text-align:center; color:var(--text-3); padding:40px;">${t('noApps')}</p>`;
+          return;
+        }
+        list.innerHTML = '';
+        apps.forEach(app => {
+          let decisionHtml = '';
+          if (app.status === 'accepted') {
+            const jobTitle = (app.jobTitle || 'Job').replace(/'/g, "\\'");
+            decisionHtml = `
+              <div style="margin-top: 24px; padding: 16px; background: rgba(52, 211, 153, 0.1); border: 1px solid rgba(52, 211, 153, 0.3); border-radius: var(--radius);">
+                <p style="color: var(--success); font-weight: bold; margin-bottom: 12px; font-size: 1.05rem;">🎉 ${isAr ? 'تهانينا! تم قبول طلبك.' : 'Congratulations! Your application is accepted.'}</p>
+                <button class="btn-primary btn-sm" onclick="openChatModal('${jobTitle}', '${app._id}')" style="background: var(--success); color: #fff; box-shadow: 0 0 15px rgba(52, 211, 153, 0.4); display:flex; align-items:center; gap:8px;">
+                  <span style="font-size: 1.1rem;">💬</span> ${isAr ? 'تواصل مع الشركة' : 'Chat with Company'}
+                </button>
+              </div>
+            `;
+          } else if (app.status === 'rejected') {
+            decisionHtml = `
+              <div style="margin-top: 24px; padding: 16px; background: rgba(248, 113, 113, 0.1); border: 1px solid rgba(248, 113, 113, 0.3); border-radius: var(--radius);">
+                <p style="color: var(--danger); font-weight: bold;">❌ ${isAr ? 'نأسف، تم رفض الطلب' : 'Sorry, application rejected.'}</p>
+              </div>
+            `;
+          }
+
+          const card = document.createElement('div');
+          card.className = 'app-card';
+          card.innerHTML = `
+            <div class="app-info" style="flex: 1; margin-right: 32px;">
+              <h3>${app.jobTitle}</h3>
+              <p>${t('appliedOn')} ${new Date(app.createdAt).toLocaleDateString()}</p>
+              <div class="app-timeline" style="max-width: 450px;">
+                <div class="tl-line"></div>
+                <div class="tl-step completed"><div class="tl-dot"></div><span class="tl-label">${t('applied')}</span></div>
+                <div class="tl-step ${app.score > 0 ? 'completed' : 'active'}"><div class="tl-dot"></div><span class="tl-label">${t('aiScan')}</span></div>
+                <div class="tl-step ${app.status !== 'pending' ? 'completed' : 'active'}"><div class="tl-dot"></div><span class="tl-label">${t('review')}</span></div>
+                <div class="tl-step ${app.status !== 'pending' ? 'completed' : ''}" style="${app.status === 'rejected' ? 'filter: hue-rotate(280deg);' : ''}"><div class="tl-dot"></div><span class="tl-label">${t('decision')}</span></div>
+              </div>
+              ${decisionHtml}
+            </div>
+            <div style="display:flex; align-items:center; gap:16px; flex-shrink: 0;">
+              <div class="score-badge" title="AI Match Score"><span class="num">${app.score}</span><span class="total">/10</span></div>
+              <div style="display:flex; flex-direction:column; gap:8px;">
+                <button class="btn-primary btn-sm btn-view-analysis" style="padding: 6px 12px; font-size: 0.8rem;">
+                  ${isAr ? 'عرض التحليل' : 'View Analysis'}
+                </button>
+                <button class="btn-outline btn-sm" onclick="openPrepModal('${app._id}')" style="color:var(--accent); border-color:var(--accent); font-size:0.75rem; display:flex; align-items:center; gap:4px;">
+                  <span>🤖</span> ${isAr ? 'تدريب المقابلة' : 'Interview Prep'}
+                </button>
+              </div>
+              <a href="job.html?id=${app.jobId}" class="btn-outline btn-sm">${t('viewJob')}</a>
+            </div>
+          `;
+          
+          card.querySelector('.btn-view-analysis').onclick = () => showAnalysisModal(app);
+          list.appendChild(card);
+        });
+      } catch (e) {
+        list.innerHTML = `<p class="error">${t('errApps')}</p>`;
+      }
+    }
+
+    window.openPrepModal = async function(appId) {
+      const modal = document.getElementById('prepModal');
+      const content = document.getElementById('prepContent');
+      modal.style.display = 'flex';
+      content.innerHTML = '<div class="loading-spinner"></div>';
+      try {
+        const res = await fetch(`/api/applications/${appId}/interview-prep`, {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (data.questions) {
+          const badgeHtml = data.isFallback ? '<span class="ai-badge" style="background:var(--warning); color:black;">Standard Mode</span>' : '<span class="ai-badge">Gemini 2.0</span>';
+          document.querySelector("#prepBody h2").innerHTML = `AI Interview Coach ${badgeHtml}`;
+          
+          content.innerHTML = data.questions.map((q, i) => `
+            <div class="prep-card">
+              <div class="prep-q">Q${i+1}: ${q.q}</div>
+              <div class="prep-tip"><strong>Pro Tip:</strong> ${q.tip}</div>
+            </div>
+          `).join('');
+        } else {
+          content.innerHTML = `<p class="form-error">${data.error || 'AI could not generate questions at this time.'}</p>`;
+        }
+      } catch (e) {
+        content.innerHTML = '<p class="error">Failed to load interview prep.</p>';
+      }
+    };
+
+    function showAnalysisModal(app) {
+      const modal = document.getElementById('analysisModal');
+      const body = document.getElementById('analysisBody');
+      const isAr = getLocale() === 'ar';
+      body.innerHTML = `
+        <h2 style="font-family:var(--font-display); margin-bottom:8px;">${app.jobTitle}</h2>
+        <p style="color:var(--text-3); margin-bottom:24px;">${isAr ? 'تحليل الذكاء الاصطناعي الكامل لطلبك' : 'Full AI Analysis of your application'}</p>
+        
+        <div class="chart-wrap"><canvas id="analysisChart"></canvas></div>
+
+        <div class="score-grid">
+          <div class="score-item"><span class="val">${app.score}/10</span><span class="lab">${isAr ? 'المطابقة' : 'Match'}</span></div>
+          <div class="score-item"><span class="val">${app.atsScore}/10</span><span class="lab">ATS</span></div>
+          <div class="score-item"><span class="val">${app.trustScore}/10</span><span class="lab">${isAr ? 'الثقة' : 'Trust'}</span></div>
+          <div class="score-item"><span class="val">${app.readabilityScore}/10</span><span class="lab">${isAr ? 'القراءة' : 'Readability'}</span></div>
+        </div>
+        <div class="analysis-section"><h4><span>📝</span> ${isAr ? 'الملخص' : 'Summary'}</h4><p class="analysis-text">${app.summary || app.feedback}</p></div>
+        ${app.strengths && app.strengths.length ? `<div class="analysis-section"><h4><span>💪</span> ${isAr ? 'نقاط القوة' : 'Strengths'}</h4><div class="tag-list">${app.strengths.map(s => `<span class="tag-s">${s}</span>`).join('')}</div></div>` : ''}
+        ${app.suggestions && app.suggestions.length ? `<div class="analysis-section"><h4><span>💡</span> ${isAr ? 'توصيات للتحسين' : 'Suggestions for Improvement'}</h4><ul class="analysis-text" style="padding-left:20px;">${app.suggestions.map(s => `<li>${s}</li>`).join('')}</ul></div>` : ''}
+      `;
+      modal.style.display = 'flex';
+      
+      setTimeout(() => {
+        const ctx = document.getElementById('analysisChart').getContext('2d');
+        if (analysisChart) analysisChart.destroy();
+        analysisChart = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels: [isAr?'المطابقة':'Match', 'ATS', isAr?'الثقة':'Trust', isAr?'القراءة':'Readability'],
+            datasets: [{
+              label: isAr?'التقييم':'Score',
+              data: [app.score, app.atsScore, app.trustScore, app.readabilityScore],
+              backgroundColor: 'rgba(167, 139, 250, 0.2)',
+              borderColor: '#a78bfa',
+              pointBackgroundColor: '#a78bfa',
+              pointBorderColor: '#fff'
+            }]
+          },
+          options: {
+            scales: { r: { beginAtZero: true, max: 10, ticks: { display: false } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }, 100);
+    }
+
+    async function loadChatMessages() {
+      if (!currentChatAppId) return;
+      try {
+        const res = await fetch('/api/messages/' + currentChatAppId, { headers: { Authorization: 'Bearer ' + token } });
+        const msgs = await res.json();
+        const chatBody = document.getElementById('chatBody');
+        chatBody.innerHTML = '';
+        if (msgs && msgs.length === 0) {
+          chatBody.innerHTML = `<div style="text-align:center; padding: 40px; color: var(--text-3); font-size: 0.9rem;">No messages yet. Say hello!</div>`;
+          return;
+        }
+        if (msgs && Array.isArray(msgs)) {
+          msgs.forEach(msg => {
+            const isMine = msg.senderId === user.id;
+            const msgHtml = `<div style="align-self: ${isMine ? 'flex-end' : 'flex-start'}; max-width: 80%; background: ${isMine ? 'var(--primary)' : 'var(--bg-2)'}; padding: 12px 16px; border-radius: ${isMine ? '16px 16px 0 16px' : '16px 16px 16px 0'}; color: ${isMine ? 'white' : 'var(--text)'}; border: ${isMine ? 'none' : '1px solid var(--border)'};"><p style="margin: 0; font-size: 0.95rem;">${msg.text}</p><span style="font-size: 0.7rem; color: ${isMine ? 'rgba(255,255,255,0.7)' : 'var(--text-3)'}; display: block; margin-top: 6px; text-align: ${isMine ? 'right' : 'left'};">${new Date(msg.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span></div>`;
+            chatBody.insertAdjacentHTML('beforeend', msgHtml);
+          });
+          chatBody.scrollTop = chatBody.scrollHeight;
+        }
+      } catch (e) {}
+    }
+
+    window.sendChatMessage = async function(e) {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim();
+      if (!text || !currentChatAppId) return;
+      const prev = input.value;
+      input.value = '';
+      try {
+        await fetch('/api/messages/' + currentChatAppId, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ text })
+        });
+        loadChatMessages();
+      } catch (err) { input.value = prev; }
+    };
+
+    window.onclick = function(event) {
+      if (event.target.className === 'modal-overlay') {
+        event.target.style.display = 'none';
+        if (event.target.id === 'chatModal') closeChatModal();
+      }
+    }
+
+    loadApplications();
+  </script>
+  <script src="app.js"></script>
+</body>
+</html>

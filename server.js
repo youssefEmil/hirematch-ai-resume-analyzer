@@ -1,5 +1,6 @@
+
 require('dotenv').config();
-console.log('KEY:', process.env.GEMINI_API_KEY?.substring(0,12));
+
 const express = require('express');
 const mongoose = require('mongoose');
 const multer = require('multer');
@@ -16,9 +17,32 @@ const sharp = require('sharp');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// ===== ENVIRONMENT VALIDATION =====
+const requiredEnvVars = [
+  'GEMINI_API_KEY',
+  'MONGO_URI',
+  'JWT_SECRET',
+  'ENCRYPTION_KEY'
+];
+
+const missingEnvVars = requiredEnvVars.filter(
+  (key) => !process.env[key]
+);
+
+if (missingEnvVars.length > 0) {
+  throw new Error(
+    `Missing required environment variables: ${missingEnvVars.join(', ')}`
+  );
+}
+
 // ===== ENCRYPTION =====
-const _rawKey = process.env.ENCRYPTION_KEY || 'hirematch-secret-key-32-chars-!!';
-const ENCRYPTION_KEY = Buffer.from(_rawKey.padEnd(32, '0').slice(0, 32));
+const _rawKey = process.env.ENCRYPTION_KEY;
+
+if (Buffer.byteLength(_rawKey, 'utf8') !== 32) {
+  throw new Error('ENCRYPTION_KEY must be exactly 32 bytes');
+}
+
+const ENCRYPTION_KEY = Buffer.from(_rawKey, 'utf8');
 const IV_LENGTH = 16;
 
 function encrypt(text) {
@@ -40,6 +64,7 @@ function decrypt(text) {
   decrypted = Buffer.concat([decrypted, decipher.final()]);
   return decrypted.toString();
 }
+
 
 // ===== SETUP =====
 app.use(express.json());
@@ -89,7 +114,7 @@ const upload = multer({
 });
 
 // ===== MONGODB =====
-mongoose.connect(process.env.MONGO_URI || 'mongodb://localhost:27017/hirematch')
+mongoose.connect(process.env.MONGO_URI)
   .then(() => console.log('✅ MongoDB connected'))
   .catch(err => console.error('❌ MongoDB error:', err.message));
 
@@ -149,7 +174,11 @@ const applicationSchema = new mongoose.Schema({
 const Application = mongoose.model('Application', applicationSchema);
 
 // ===== JWT =====
-const JWT_SECRET = process.env.JWT_SECRET || 'hirematch-secret-2024';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET is required');
+}
 
 function authMiddleware(req, res, next) {
   const authHeader = req.headers['authorization'];
